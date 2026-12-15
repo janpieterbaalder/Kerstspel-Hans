@@ -300,8 +300,8 @@ LEVELS.push(() => {
 /* ---------- 5. Het plein voor de Evenementenhal (eindbaas) ---------- */
 LEVELS.push(() => {
   const L = new LB(58, {
-    num: 5, name: 'Evenementenhal', theme: 'plein', music: 'baas', time: 200, clock: '13:25',
-    intro: 'Het is bijna half twee... maar Koning Kou staat voor de deur van de Evenementenhal! Spring op zijn hoofd als hij duizelig is.',
+    num: 5, name: 'Evenementenhal', theme: 'plein', music: 'baas', time: 300, clock: '13:25',
+    intro: 'Het is bijna half twee... maar Koning Kou staat voor de deur van de Evenementenhal! Maak hem duizelig (blaas op je midwinterhoorn!) en spring dan op zijn hoofd.',
     next: null, boss: true,
   });
   L.ground(0, 58);

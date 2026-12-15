@@ -863,6 +863,8 @@ STATES.ending = {
     const hx = Math.min(250, -20 + GM.st * 1.3);
     ctx.fillStyle = 'rgba(255,240,190,0.12)';
     ctx.beginPath(); ctx.moveTo(hx + 4, 0); ctx.lineTo(hx + 26, 0); ctx.lineTo(hx + 44, 152); ctx.lineTo(hx - 14, 152); ctx.fill();
+    // Koning Kou viert mee in de zaal, links naast het podium (niet erop)
+    if (GM.st > 150) { const kk = S.bossFrame('happy', 0.3)[0]; ctx.drawImage(kk, 172, 178 - kk.height); }
     // gasten (ruggen naar ons toe)
     for (const g of GUESTS) {
       const bob = Math.round(Math.sin(GM.st * 0.08 + g.ph) * (GM.st > 260 ? 2 : 0.6));
@@ -871,11 +873,10 @@ STATES.ending = {
       G.ellipse(ctx, g.x + 6, g.y - 10 + bob, 5, 5, g.hair);
       if (GM.st > 260 && Math.floor(GM.st / 20 + g.ph) % 2 === 0) { G.rect(ctx, g.x - 2, g.y - 14 + bob, 2, 6, g.col); G.rect(ctx, g.x - 2, g.y - 16 + bob, 2, 2, g.skin); }
     }
-    // Hans en Koning Kou
+    // Hans op het podium
     const walking = hx < 250;
     const pose = walking ? 'walk' + (Math.floor(GM.st / 7) % 4) : (GM.st > 260 ? (Math.floor(GM.st / 24) % 2 ? 'win' : 'happy') : 'idle0');
     ctx.drawImage(S.hans[pose], Math.round(hx), 119);
-    if (GM.st > 150) { const kk = S.bossFrame('happy', 0.3)[0]; ctx.drawImage(kk, Math.round(hx - 30), 150 - kk.height + 1); }
     ctx.restore();
     // confetti
     for (const c of GM.confetti || []) G.rect(ctx, c.x, c.y, 2, 2, c.col);

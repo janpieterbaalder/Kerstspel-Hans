@@ -545,10 +545,17 @@ function makeFloe(x, y, x0, x1, wTiles) {
 }
 
 /* ---------- Koning Kou ---------- */
+// Ritme: twee sprongen (de grond trilt), een salvo sneeuwballen en dan (normaal) een glijpartij
+// over het ijs. Duizelig wordt hij alleen door de midwinterhoorn, of als hij tegen de muur knalt
+// omdat Hans over hem heen sprong. Alleen als hij duizelig is kun je op zijn hoofd springen.
+// Elke treffer maakt hem kleiner, sneller en feller: meer sneeuwballen en (normaal) ijsgolven.
+// Makkelijk: twee treffers, en na zijn sneeuwballen wordt hij vanzelf even duizelig.
 function makeBoss(x, y) {
-  const hp = GM.diff === 'makkelijk' ? 2 : 3;
+  const easy = GM.diff === 'makkelijk';
+  const hp = easy ? 2 : 4;
   return {
-    type: 'boss', x, y, w: 36, h: 60, vx: 0, vy: 0, dir: -1, harm: true, stomp: false, hp, maxHp: hp, state: 'wait', t: 0, st: 0, scale: 1, cycle: 0, flash: 0,
+    type: 'boss', x, y, w: 36, h: 60, vx: 0, vy: 0, dir: -1, harm: true, stomp: false, hp, maxHp: hp, state: 'wait', t: 0, st: 0, scale: 1, flash: 0,
+    landT: 0, gap: 28, slideDir: -1, slideTip: false,
     update(e) {
       e.t++; e.st++;
       if (e.flash > 0) e.flash--;
@@ -575,52 +582,100 @@ function makeBoss(x, y) {
         if (e.st === 140) { e.dead = true; GM.bossDefeated(e); }
         return;
       }
-      const speedMul = 1 + (e.maxHp - e.hp) * 0.25;
+      const hits = e.maxHp - e.hp;
+      const speedMul = 1 + hits * (easy ? 0.25 : 0.2);
       // zwaartekracht
       e.vy = Math.min(7, e.vy + 0.32);
       const prev = e.y + e.h;
       e.x += e.vx;
-      if (e.x < GM.minX + 4) { e.x = GM.minX + 4; e.vx = Math.abs(e.vx); }
-      if (e.x + e.w > lv.w * TS - 6) { e.x = lv.w * TS - 6 - e.w; e.vx = -Math.abs(e.vx); }
+      let wall = false;
+      if (e.x < GM.minX + 4) { e.x = GM.minX + 4; e.vx = Math.abs(e.vx); wall = true; }
+      if (e.x + e.w > lv.w * TS - 6) { e.x = lv.w * TS - 6 - e.w; e.vx = -Math.abs(e.vx); wall = true; }
       e.y += e.vy;
       const c = collideY(e, lv, prev);
       const onG = !!(c && c.floor);
       if (onG) e.baseY = e.y + e.h;
-      e.dir = P.x < e.x ? -1 : 1;
+      e.dir = (e.state === 'charge' || e.state === 'slide') ? e.slideDir : (P.x < e.x ? -1 : 1);
       if (e.state === 'hop') {
         if (onG) {
           e.vx = 0;
-          if (e.landed === false) { e.landed = true; SND.sfx('thud'); GM.cam.shake = 10; puff(e.x + e.w / 2, e.y + e.h, 10); if (P.onGround && GM.diff !== 'makkelijk' && Math.abs(P.x - e.x) < 160) { P.vy = -2.5; P.hurtT = 10; } }
-          if (e.st > 34) {
-            if (e.hops >= 2) { e.state = 'throw'; e.st = 0; e.thrown = 0; }
+          if (e.landed === false) {
+            e.landed = true; e.landT = e.t;
+            SND.sfx('thud'); GM.cam.shake = 10; puff(e.x + e.w / 2, e.y + e.h, 10);
+            if (!easy) {
+              if (P.onGround && Math.abs(P.x - e.x) < 160) { P.vy = -2.5; P.hurtT = 10; }
+              // na de eerste treffer: ijsgolven over de grond (overheen springen)
+              if (hits > 0) {
+                const sp = 1.7 + hits * 0.3;
+                GM.ents.push(makeIceWave(e.x - 4, e.y + e.h, -1, sp), makeIceWave(e.x + e.w + 4, e.y + e.h, 1, sp));
+              }
+            }
+          }
+          if (e.t - e.landT > (easy ? 34 : Math.max(8, 24 - hits * 5))) {
+            if (e.hops >= 2) { e.state = 'throw'; e.st = 0; e.thrown = 0; e.gap = easy ? 28 : Math.max(16, 24 - hits * 3); }
             else { e.vy = -6.2; e.vx = e.dir * 1.6 * speedMul; e.hops++; e.st = 0; e.landed = false; }
           }
         }
       } else if (e.state === 'throw') {
         e.vx = 0;
-        const n = GM.diff === 'makkelijk' ? 2 : 3;
-        if (e.st % 28 === 14 && e.thrown < n) {
-          const dx = P.x - (e.x + e.w / 2);
-          GM.ents.push(makeSnowball(e.x + e.w / 2 + e.dir * 14, e.y + 14, Math.sign(dx) * Math.min(3.2, Math.max(1, Math.abs(dx) / 50)) * (0.85 + e.thrown * 0.15), -3.6 - e.thrown * 0.4));
+        const n = easy ? 2 : Math.min(5, 3 + hits);
+        if (e.st % e.gap === (e.gap >> 1) && e.thrown < n) {
+          const dx = P.x - (e.x + e.w / 2), k = e.thrown % 3;
+          GM.ents.push(makeSnowball(e.x + e.w / 2 + e.dir * 14, e.y + 14, Math.sign(dx) * Math.min(3.2, Math.max(1, Math.abs(dx) / 50)) * (0.85 + k * 0.15), -3.6 - k * 0.4));
           e.thrown++; SND.sfx('throw');
         }
-        if (e.st > 28 * n + 20) { e.state = 'dizzy'; e.st = 0; SND.sfx('bossroar'); }
+        if (e.st > e.gap * n + 20) {
+          e.st = 0; SND.sfx('bossroar');
+          if (easy) e.state = 'dizzy';
+          else {
+            // aanloop nemen: met een grote sprong naar de muur het verst van Hans af
+            const left = GM.minX + 4, right = lv.w * TS - 6 - e.w;
+            const tx = P.x + P.w / 2 < (left + right + e.w) / 2 ? right : left;
+            e.state = 'retreat'; e.vy = -7; e.vx = (tx - e.x) / 44;
+          }
+        }
+      } else if (e.state === 'retreat') {
+        if (wall) e.vx = 0;
+        if (onG && e.st > 4) {
+          e.vx = 0; e.state = 'charge'; e.st = 0;
+          SND.sfx('thud'); GM.cam.shake = 6; puff(e.x + e.w / 2, e.y + e.h, 8);
+          e.slideDir = P.x + P.w / 2 < e.x + e.w / 2 ? -1 : 1;
+          if (!e.slideTip) { e.slideTip = true; bubble('Hij gaat glijden! Spring eroverheen!', P, 140, -14); }
+        }
+      } else if (e.state === 'charge') {
+        // aanloop: hij trilt en er verschijnt een uitroepteken
+        e.vx = 0;
+        if (e.st > 44) { e.state = 'slide'; e.st = 0; }
+      } else if (e.state === 'slide') {
+        e.vx = e.slideDir * (3.2 + hits * 0.35);
+        if (e.st % 3 === 0) puff(e.x + e.w / 2 - e.slideDir * 14, e.y + e.h - 2, 1, '#cfe8ff');
+        if (wall) {
+          e.state = 'dizzy'; e.st = 0; e.vx = 0;
+          SND.sfx('thud'); GM.cam.shake = 14; puff(e.x + (e.slideDir > 0 ? e.w : 0), e.y + 12, 12);
+          bubble('Boink! Au, mijn kroon...', e, 100, -6);
+        }
       } else if (e.state === 'dizzy') {
         e.vx = 0;
-        const dur = GM.diff === 'makkelijk' ? 260 : 170;
+        const dur = easy ? 260 : Math.max(90, 150 - hits * 20);
         if (e.st > dur) { e.state = 'hop'; e.st = 0; e.hops = 0; }
       } else if (e.state === 'hurt') {
         e.vx = 0;
-        if (e.st > 50) { e.state = 'hop'; e.st = 0; e.hops = 0; }
+        if (e.st > 50) {
+          e.state = 'hop'; e.st = 0; e.hops = 0;
+          // normaal: hij springt weg van Hans, zodat je niet kunt blijven staan
+          if (!easy) { e.vy = -7; e.vx = (P.x < e.x ? 1 : -1) * 2.2; e.landed = false; e.hops = 1; }
+        }
       }
-      // botsing met Hans
-      if (!P.dead && overlap(P, e)) {
-        const fromAbove = P.vy > 0 && (P.y + P.h - P.vy) <= e.y + 10;
+      // botsing met Hans (raakvlak volgt de ronde sneeuwpop: kroonpunten en hoeken tellen niet mee)
+      const hb = { x: e.x + 5 * e.scale, y: e.y + 12 * e.scale, w: e.w - 10 * e.scale, h: e.h - 12 * e.scale };
+      if (!P.dead && overlap(P, hb)) {
+        const fromAbove = P.vy > 0 && (P.y + P.h - P.vy) <= hb.y + 10;
         if (fromAbove && e.state === 'dizzy') {
           e.hp--; e.flash = 30; SND.sfx('bosshit'); GM.cam.shake = 8;
           P.vy = -6.5; P.vx = -e.dir * 1.5;
           addScore(1000, e.x + e.w / 2, e.y - 10);
           puff(e.x + e.w / 2, e.y, 14);
+          for (const o of GM.ents) if (o.type === 'icewave') o.dead = true;
           if (e.hp <= 0) {
             e.state = 'melt'; e.st = 0; e.harm = false; e.baseY = e.y + e.h;
             bubble('Brrr... sorry! Mag ik ook mee naar het feest?', e, 260, -6);
@@ -629,11 +684,16 @@ function makeBoss(x, y) {
             e.state = 'hurt'; e.st = 0;
             e.scale = 1 - (e.maxHp - e.hp) * 0.14;
             const bottom = e.y + e.h; e.w = 36 * e.scale; e.h = 60 * e.scale; e.y = bottom - e.h;
-            bubble(e.hp === 1 ? 'Grrr! Ik smelt bijna!' : 'Au! Mijn ijskroon!', e, 120, -6);
+            bubble(e.hp === 1 ? 'Grrr! Ik smelt bijna!' : e.hp === 2 ? 'Nu word ik pas echt boos!' : 'Au! Mijn ijskroon!', e, 120, -6);
           }
+        } else if (fromAbove && e.state === 'slide') {
+          // op zijn gladde kroon geland: Hans stuitert eraf
+          P.vy = -5; P.y = hb.y - P.h; SND.sfx('bump');
         } else if (e.state !== 'dizzy' && e.state !== 'hurt') {
+          const safe = P.inv > 0 || P.choco > 0;
           hurtPlayer(e);
           if (P.x < e.x) P.vx = -2.5; else P.vx = 2.5;
+          if (e.state === 'slide' && !safe) { e.state = 'hop'; e.st = 0; e.hops = 0; e.vx = 0; bubble('Haha! Te glad voor jou!', e, 100, -6); }
         } else if (!fromAbove) {
           // duizelig: duw Hans zachtjes opzij
           if (P.x + P.w / 2 < e.x + e.w / 2) P.x = e.x - P.w; else P.x = e.x + e.w;
@@ -641,26 +701,49 @@ function makeBoss(x, y) {
       }
     },
     onHorn(e) {
-      if (e.state === 'hop' || e.state === 'throw') {
-        if (!e.hornedCycle || e.t - e.hornedCycle > 300) { e.hornedCycle = e.t; e.state = 'dizzy'; e.st = 40; e.vx = 0; bubble('Wat een herrie! Ik word duizelig...', e, 110, -6); }
+      if (['hop', 'throw', 'retreat', 'charge', 'slide'].includes(e.state)) {
+        if (!e.hornedCycle || e.t - e.hornedCycle > 300) { e.hornedCycle = e.t; e.state = 'dizzy'; e.st = 20; e.vx = 0; bubble('Wat een herrie! Ik word duizelig...', e, 110, -6); }
       }
     },
     draw(e, c, cx) {
       let mood = 'angry';
       if (e.state === 'dizzy') mood = 'dizzy';
-      else if (e.state === 'throw' && e.st % 28 > 6 && e.st % 28 < 20) mood = 'throw';
-      else if (e.state === 'talk' || e.state === 'wait') mood = 'calm';
+      else if (e.state === 'throw' && e.st % e.gap > e.gap * 0.25 && e.st % e.gap < e.gap * 0.7) mood = 'throw';
       const sc = Math.round(e.scale * 20) / 20;
-      const fr = S.bossFrame(mood === 'calm' ? 'angry' : mood, sc);
+      const fr = S.bossFrame(mood, sc);
       const img = e.flash > 0 && e.flash % 6 < 3 ? fr[2] : fr[e.dir < 0 ? 0 : 1];
-      const dx = Math.round(e.x + e.w / 2 - img.width / 2 - cx), dy = Math.round(e.y + e.h - img.height + 4 * sc);
+      let dx = Math.round(e.x + e.w / 2 - img.width / 2 - cx);
+      const dy = Math.round(e.y + e.h - img.height + 4 * sc);
+      if (e.state === 'charge') dx += (e.st >> 1) % 2 ? 1 : -1;
       c.drawImage(img, dx, dy);
+      if (e.state === 'charge' && e.st % 16 < 11) G.text(c, '!', Math.round(e.x + e.w / 2 - cx), dy - 14, '#ffd23a', { align: 'center', outline: '#0a1026', scale: 2 });
       if (e.state === 'dizzy') {
         for (let i = 0; i < 3; i++) {
           const a = e.t * 0.12 + i * 2.1;
           c.drawImage(S.star[Math.floor(e.t / 4 + i) % 4], Math.round(e.x + e.w / 2 + Math.cos(a) * 18 - 6 - cx), Math.round(dy + 4 + Math.sin(a) * 5));
         }
       }
+    }
+  };
+}
+
+// ijsgolf die Koning Kou bij het landen over de grond stuurt
+function makeIceWave(x, gy, dir, sp) {
+  return {
+    type: 'icewave', x: x - 6, y: gy - 10, w: 12, h: 10, vx: dir * sp, harm: true, stomp: false, t: 0,
+    update(e) {
+      e.t++; e.x += e.vx;
+      if (e.x < GM.minX - 12 || e.x > GM.lv.w * TS || e.t > 260) { e.dead = true; return; }
+      if (e.t % 5 === 0) puff(e.x + 5, e.y + 7, 1, '#cfe8ff');
+    },
+    onHorn(e) { e.dead = true; puff(e.x + 5, e.y + 4, 6, '#cfe8ff'); },
+    onTouch(e) { e.dead = true; puff(e.x + 5, e.y + 4, 6, '#cfe8ff'); },
+    draw(e, c, cx) {
+      const x = Math.round(e.x - cx), y = Math.round(e.y), f = Math.floor(e.t / 4) % 2;
+      // drie ijspunten met een donkerblauwe rand, zodat ze opvallen op de sneeuw
+      const spike = (sx, h) => { G.rect(c, x + sx - 1, y + 9 - h, 4, h, '#2a5a9a'); G.rect(c, x + sx, y + 10 - h, 2, h - 1, '#bfe2ff'); G.px(c, x + sx, y + 10 - h, '#ffffff'); };
+      spike(1, 5 + f); spike(5, 9); spike(9, 6 - f);
+      G.rect(c, x - 1, y + 8, 14, 2, '#2a5a9a'); G.rect(c, x, y + 8, 12, 1, '#7ab4e8');
     }
   };
 }

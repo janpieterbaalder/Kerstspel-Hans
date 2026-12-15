@@ -40,6 +40,11 @@ Je kiest zelf hoe moeilijk het is:
 - **Midwinterhoorn**: zit soms in een cadeau, en verjaagt alle vijanden in de buurt.
 - **Midwinterhoornblazers**: de checkpoints. Daar ga je verder als het even misgaat.
 - **Kaarsjes**: steek ze allemaal aan voor een grote bonus.
+- **Koning Kou** (eindbaas): springt zo hard dat de grond trilt en gooit met sneeuwballen. Op zijn hoofd
+  springen kan alleen als hij duizelig is: blaas op je midwinterhoorn, of spring over hem heen als hij
+  over het ijs glijdt, zodat hij tegen de muur knalt. Op normaal kost hij vier treffers en wordt hij
+  steeds sneller, met meer sneeuwballen en ijsgolven over de grond. Op makkelijk is hij na twee treffers
+  verslagen en wordt hij na zijn sneeuwballen vanzelf even duizelig.
 
 Onderweg zie je echte plekken in de achtergrond: de Grote Kerk en Kasteel Rechteren in Dalfsen,
 Molen Den Oordt en Kasteel Eerde in Ommen, de Lemelerberg, Saksische boerderijen, knotwilgen
