@@ -621,8 +621,9 @@ function cloud(c, cx, cy, w, cols, seed) {
 }
 
 function skyCanvas(theme) {
-  const c = G.mk(W, H), x = c.x;
-  G.vgrad(x, 0, 0, W, H, SKIES[theme], 6);
+  // zo breed als het breedste beeld; een smaller beeld laat de rechterkant weg
+  const c = G.mk(MAXW, H), x = c.x;
+  G.vgrad(x, 0, 0, MAXW, H, SKIES[theme], 6);
   // het is overdag (de kerstviering begint om half twee): geen maan en sterren
   const stars = [];
   if (theme === 'plein') {
@@ -631,30 +632,35 @@ function skyCanvas(theme) {
     cloud(x, 250, 50, 140, ['#8a94ac', '#6e7892', '#58627e'], 8);
     cloud(x, 380, 24, 110, ['#949eb6', '#78829c', '#626c88'], 12);
     cloud(x, 170, 84, 90, ['#9aa4ba', '#808aa2', '#6a748e'], 14);
+    cloud(x, 470, 62, 120, ['#8e98b0', '#727c96', '#5c6682'], 16);
   } else if (theme === 'stad') {
     // grijze sneeuwlucht
     cloud(x, 80, 38, 140, ['#d0d6e2', '#b4bccc', '#98a2b8'], 3);
     cloud(x, 270, 58, 130, ['#ccd2de', '#aeb6c8', '#929cb4'], 8);
     cloud(x, 370, 26, 90, ['#d4dae4', '#b8c0d0', '#9ca6bc'], 11);
+    cloud(x, 475, 66, 110, ['#ccd2de', '#aeb6c8', '#929cb4'], 13);
   } else if (theme === 'ijs') {
     // lage winterzon rond het middaguur
     for (let rr = 34; rr > 14; rr -= 5) G.ellipse(x, 300, 64, rr, rr, G.mix('#c8d8ec', '#fff2cc', (34 - rr) / 34 * 0.8));
     G.ellipse(x, 300, 64, 13, 13, '#fff6dc');
     cloud(x, 110, 60, 110, ['#ffffff', '#e2eaf6', '#b8c6e0'], 5);
     cloud(x, 210, 34, 70, ['#ffffff', '#e6ecf8', '#c0cce6'], 6);
+    cloud(x, 455, 44, 80, ['#ffffff', '#e2eaf6', '#b8c6e0'], 15);
   } else if (theme === 'heide') {
     cloud(x, 80, 60, 100, ['#ffffff', '#e2eaf6', '#b4c2e0'], 2);
     cloud(x, 300, 40, 80, ['#ffffff', '#e6ecf8', '#bcc8e4'], 7);
+    cloud(x, 465, 74, 90, ['#ffffff', '#e2eaf6', '#b4c2e0'], 17);
   } else {
     cloud(x, 70, 40, 110, ['#ffffff', '#dfe8f6', '#b0c0e0'], 1);
     cloud(x, 290, 70, 90, ['#ffffff', '#e4ecf8', '#b8c6e4'], 4);
     cloud(x, 200, 25, 60, ['#ffffff', '#e8eefa', '#c0cce6'], 9);
+    cloud(x, 455, 36, 90, ['#ffffff', '#dfe8f6', '#b0c0e0'], 18);
   }
   return { c, stars };
 }
 
 /* ---------- lagen per thema ---------- */
-function layer(widthPx, f) { const w = Math.ceil(widthPx * f) + W + 40; const c = G.mk(w, H); return { c, f, lights: [], smoke: [], anims: [], labels: [] }; }
+function layer(widthPx, f) { const w = Math.ceil(widthPx * f) + MAXW + 40; const c = G.mk(w, H); return { c, f, lights: [], smoke: [], anims: [], labels: [] }; }
 
 function buildDorp(Lw) {
   const far = layer(Lw, 0.12), mid = layer(Lw, 0.35), near = layer(Lw, 0.62);
@@ -899,7 +905,7 @@ BG.build = function (theme, levelW) {
 BG.labelAt = function (bg, camX) {
   for (const L of bg.layers) for (const l of L.labels) {
     const sx = l.x - camX * L.f;
-    if (sx > 120 && sx < 280) return l.name;
+    if (sx > W * 0.3 && sx < W * 0.7) return l.name;
   }
   return null;
 };

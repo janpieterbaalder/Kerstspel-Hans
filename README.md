@@ -17,9 +17,15 @@ Bij de Evenementenhal wacht nog één laatste uitdaging: Koning Kou.
 | Springen (langer = hoger) | spatie, Z of pijl omhoog | knop A |
 | Midwinterhoorn blazen | X of C | knop B |
 | Pauze | P of Esc | ❚❚ rechtsboven |
-| Geluid aan/uit | M | ♪ rechtsboven |
+| Geluid aan/uit | M | 🔊 rechtsboven |
+| Volledig scherm | F11 of de knop ⛶ | knop ⛶ rechtsboven |
 
 Ook een gamepad werkt. Op een telefoon speel je het best met het scherm gedraaid.
+
+**Volledig scherm op de telefoon**
+- **Android:** tik op de knop ⛶ rechtsboven. Het spel vult dan het hele scherm en draait mee naar liggend.
+- **iPhone/iPad:** Safari laat websites niet echt schermvullend draaien. Tik daarom op de deelknop en kies
+  **Zet op beginscherm**. Start het spel daarna via het nieuwe icoontje: dan opent het zonder adresbalk, als een app.
 
 Je kiest zelf hoe moeilijk het is:
 
@@ -65,6 +71,8 @@ en lezen; wijzigen of wissen kan niet vanuit het spel.
 | `js/bg.js` | de achtergronden met Overijsselse plekken |
 | `js/audio.js` | muziek en geluidseffecten |
 | `js/input.js` | toetsenbord, aanraakknoppen en gamepad |
+| `js/knoppen.js` | de retro pixelknoppen voor telefoon en tablet, en volledig scherm |
+| `manifest.webmanifest`, `icons/` | app-icoontje en instellingen voor "Zet op beginscherm" |
 | `js/levels.js` | de vijf levels |
 | `js/entities.js` | Hans, vijanden, Koning Kou en botsingen |
 | `js/scores.js` | de online topscores |

@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b1230">
+<!-- als app op het beginscherm: zonder adresbalk, schermvullend -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kerstfeest!">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="description" content="Help ds. Hans Schipper op tijd naar het Kerstfeest in de Evenementenhal in Hardenberg! Een pixel-platformspel door Dalfsen, Ommen, langs de Vecht en door Hardenberg.">
 <title>Op tijd naar het Kerstfeest! - een kerstspel met ds. Hans Schipper</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l2 4 4 .5-3 3 1 4.5-4-2-4 2 1-4.5-3-3 4-.5z' fill='%23ffd23a'/%3E%3C/svg%3E">
@@ -13,21 +20,19 @@
 <div id="wrap">
   <canvas id="game" width="400" height="224" aria-label="Kerstspel: Op tijd naar het Kerstfeest"></canvas>
 </div>
+<div id="safe"></div>
 
 <div id="topbtns">
-  <button id="btnPause" class="tb" aria-label="Pauze" title="Pauze (P)">II</button>
-  <button id="btnMute" class="tb" aria-label="Geluid aan of uit" title="Geluid (M)">&#9835;</button>
-  <button id="btnFull" class="tb" aria-label="Volledig scherm" title="Volledig scherm">&#9974;</button>
+  <button id="btnPause" class="tb pix" aria-label="Pauze" title="Pauze (P)"></button>
+  <button id="btnMute" class="tb pix" aria-label="Geluid aan of uit" title="Geluid (M)"></button>
+  <button id="btnFull" class="tb pix" aria-label="Volledig scherm" title="Volledig scherm"></button>
 </div>
 
 <div id="touch">
-  <div id="dpad">
-    <div class="tbtn" data-k="left">&#9664;</div>
-    <div class="tbtn" data-k="right">&#9654;</div>
-  </div>
+  <div id="dpad" class="pix" aria-label="Lopen: links en rechts"></div>
   <div id="abtns">
-    <div class="tbtn round b" data-k="horn"><span>B</span><small>HOORN</small></div>
-    <div class="tbtn round a" data-k="jump"><span>A</span><small>SPRING</small></div>
+    <div class="tbtn pix" data-k="horn" aria-label="B: blazen op de hoorn"></div>
+    <div class="tbtn pix" data-k="jump" aria-label="A: springen"></div>
   </div>
 </div>
 
@@ -47,6 +52,7 @@
 <script src="js/bg.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>
+<script src="js/knoppen.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/entities.js"></script>
 <script src="js/scores.js"></script>

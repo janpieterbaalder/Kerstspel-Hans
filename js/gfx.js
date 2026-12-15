@@ -1,9 +1,12 @@
 'use strict';
 /* =========================================================
    Hans op weg naar het Kerstfeest — grafische basis
-   Interne resolutie 400 x 224, tegels van 16 px
+   Interne resolutie 224 pixels hoog, tegels van 16 px.
+   De breedte groeit mee met het scherm (400 tot MAXW), zodat er op
+   brede telefoons en in volledig scherm geen zwarte balken zijn.
    ========================================================= */
-const W = 400, H = 224, TS = 16;
+let W = 400;
+const H = 224, TS = 16, MAXW = 512;
 const G = {};
 
 G.mk = (w, h) => {

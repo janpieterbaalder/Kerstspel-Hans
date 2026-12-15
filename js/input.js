@@ -36,32 +36,38 @@ window.addEventListener('keyup', e => {
 });
 window.addEventListener('blur', () => { IN._keys = {}; for (const k in IN._touch) IN._touch[k] = false; });
 
+// aanraakscherm in gebruik: knoppen tonen en het beeld opnieuw indelen
+IN.setTouch = function () {
+  if (IN.touch) return;
+  IN.touch = true; document.body.classList.add('touchmode');
+  if (IN.onmode) IN.onmode();
+};
+
 IN.setupTouch = function () {
   const root = document.getElementById('touch');
-  const btns = root.querySelectorAll('[data-k]');
-  const active = new Map(); // pointerId -> action
   const dpad = document.getElementById('dpad');
+  const btns = document.querySelectorAll('#abtns [data-k]');
+  const active = new Map(); // pointerId -> actie
   const set = (a, v) => { if (v && !IN._touch[a]) IN.press(a); IN._touch[a] = v; };
   const refresh = () => {
     const now = { left: false, right: false, jump: false, horn: false };
     for (const a of active.values()) now[a] = true;
     for (const k in now) set(k, now[k]);
-    btns.forEach(b => b.classList.toggle('on', !!now[b.dataset.k]));
+    KN.setPressed(now);
   };
   const actionAt = (x, y) => {
     const r = dpad.getBoundingClientRect();
-    if (x >= r.left - 20 && x <= r.right + 20 && y >= r.top - 30 && y <= r.bottom + 20) return x < r.left + r.width / 2 ? 'left' : 'right';
+    if (x >= r.left - 20 && x <= r.right + 24 && y >= r.top - 30 && y <= r.bottom + 20) return x < r.left + r.width / 2 ? 'left' : 'right';
     for (const b of btns) {
-      if (b.dataset.k === 'left' || b.dataset.k === 'right') continue;
       const q = b.getBoundingClientRect();
-      if (x >= q.left - 8 && x <= q.right + 8 && y >= q.top - 8 && y <= q.bottom + 8) return b.dataset.k;
+      if (x >= q.left - 6 && x <= q.right + 6 && y >= q.top - 8 && y <= q.bottom + 8) return b.dataset.k;
     }
     return null;
   };
   const down = e => {
     e.preventDefault();
     SND.init();
-    IN.touch = true; document.body.classList.add('touchmode');
+    IN.setTouch();
     const a = actionAt(e.clientX, e.clientY);
     if (a) { active.set(e.pointerId, a); if (a === 'jump') IN.press('confirm'); refresh(); }
     try { root.setPointerCapture(e.pointerId); } catch (_) { }
@@ -72,13 +78,48 @@ IN.setupTouch = function () {
     const cur = active.get(e.pointerId);
     if ((cur === 'left' || cur === 'right') && (a === 'left' || a === 'right') && a !== cur) { active.set(e.pointerId, a); refresh(); }
   };
-  const up = e => { active.delete(e.pointerId); refresh(); };
+  const up = e => { if (active.delete(e.pointerId)) refresh(); };
+  IN.releaseTouch = () => { if (active.size) { active.clear(); refresh(); } };
   root.addEventListener('pointerdown', down);
   root.addEventListener('pointermove', move);
   root.addEventListener('pointerup', up);
   root.addEventListener('pointercancel', up);
+  root.addEventListener('lostpointercapture', up);
   root.addEventListener('contextmenu', e => e.preventDefault());
-  window.addEventListener('touchstart', () => { IN.touch = true; document.body.classList.add('touchmode'); }, { passive: true });
+  window.addEventListener('touchstart', () => IN.setTouch(), { passive: true });
+  // telefoon of tablet: de knoppen meteen laten zien
+  if (window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) IN.setTouch();
+};
+
+/* ---------- nooit per ongeluk inzoomen ----------
+   Een iPhone negeert 'user-scalable=no' in de pagina-instellingen. Daarom houden we
+   knijpen en dubbeltikken zelf tegen. Is het beeld toch ingezoomd geraakt, dan mag
+   je met twee vingers weer uitzoomen en proberen we het zelf terug te zetten. */
+IN.zoomed = () => !!(window.visualViewport && visualViewport.scale > 1.02);
+IN.setupNoZoom = function () {
+  const isInput = t => t && t.closest && t.closest('#nameBox');
+  const stop = e => { if (!IN.zoomed()) e.preventDefault(); };
+  for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, stop, { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !IN.zoomed()) e.preventDefault(); }, { passive: false });
+  let lastEnd = 0;
+  document.addEventListener('touchend', e => {
+    if (e.timeStamp - lastEnd < 350 && !isInput(e.target) && !IN.zoomed()) e.preventDefault(); // dubbeltik
+    lastEnd = e.timeStamp;
+  }, { passive: false });
+  document.addEventListener('dblclick', e => e.preventDefault());
+  const meta = document.querySelector('meta[name=viewport]');
+  const base = meta.content;
+  let flip = false;
+  IN.checkZoom = function () {
+    const z = IN.zoomed();
+    document.documentElement.classList.toggle('zoomed', z);
+    if (z) {
+      // de pagina-instellingen opnieuw zetten laat de meeste telefoons terug uitzoomen
+      flip = !flip;
+      meta.content = base.replace('maximum-scale=1', flip ? 'maximum-scale=1.0' : 'maximum-scale=1');
+    }
+  };
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => IN.checkZoom());
 };
 
 // tikken/klikken op het spelscherm (voor menu's)

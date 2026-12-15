@@ -24,21 +24,48 @@ Object.assign(GM, {
 for (let i = 0; i < 90; i++) GM.snow.push({ x: Math.random() * W, y: Math.random() * H, z: 0.4 + Math.random() * 1.1, ph: Math.random() * 6 });
 
 /* ---------- scherm passend maken ---------- */
-function fit() {
-  const portrait = innerHeight > innerWidth;
-  document.body.classList.toggle('portrait', portrait);
-  let availH = innerHeight;
-  if (portrait && document.body.classList.contains('touchmode')) availH = innerHeight - 52 - 190;
-  let s = Math.min(innerWidth / W, availH / H);
-  if (s >= 2) s = Math.floor(s * 4) / 4;
-  cv.style.width = Math.floor(W * s) + 'px';
-  cv.style.height = Math.floor(H * s) + 'px';
-  // knoppen naast het beeld als daar plek is, anders bedekken ze de klok
-  const side = (innerWidth - W * s) / 2, top = (innerHeight - H * s) / 2;
-  document.body.classList.toggle('sidebtns', !portrait && top < 40 && side >= 44);
+// Het beeld is altijd 224 pixels hoog; de breedte groeit mee met het scherm
+// (400 tot MAXW), zodat het beeld het hele scherm vult zonder zwarte balken.
+const safeBox = document.getElementById('safe');
+function viewSize() {
+  // ook als het beeld per ongeluk is ingezoomd: reken met het hele scherm
+  const vv = window.visualViewport;
+  if (vv && vv.width) return { w: vv.width * vv.scale, h: vv.height * vv.scale };
+  return { w: innerWidth, h: innerHeight };
 }
-addEventListener('resize', fit);
-addEventListener('orientationchange', () => setTimeout(fit, 200));
+function safeInsets() {
+  // ruimte voor de inkeping en de afgeronde hoeken van een telefoon
+  const cs = getComputedStyle(safeBox);
+  return { l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0, t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
+}
+function fit() {
+  const vs = viewSize(), sf = safeInsets();
+  const touch = document.body.classList.contains('touchmode');
+  const portrait = vs.h > vs.w;
+  document.body.classList.toggle('portrait', portrait);
+  const k = KN.scale(vs);
+  let ax = sf.l, ay = portrait ? sf.t : 0, aw = Math.max(100, vs.w - sf.l - sf.r), ah = Math.max(100, vs.h - ay);
+  // telefoon rechtop: tip bovenin, knoppen onder het beeld
+  if (portrait && touch) { ay += 40; ah = Math.max(120, vs.h - ay - KN.padH(k) - sf.b); }
+  const nw = clamp(Math.round(aw / ah * H / 2) * 2, 400, MAXW);
+  if (nw !== W) {
+    W = nw; cv.width = W; cv.height = H; ctx.imageSmoothingEnabled = false;
+    GM.mapImg = null; GM.hallInside = null;
+    if (GM.lv && GM.cam) GM.cam.x = clamp(GM.cam.x, 0, GM.lv.w * TS - W);
+  }
+  const s = Math.min(aw / W, ah / H);
+  const cw = Math.round(W * s), ch = Math.round(H * s);
+  const left = Math.round(ax + (aw - cw) / 2), top = Math.round(portrait && touch ? ay : ay + (ah - ch) / 2);
+  Object.assign(cv.style, { width: cw + 'px', height: ch + 'px', left: left + 'px', top: top + 'px' });
+  KN.layout({ left, top, s, k, above: portrait && touch, vw: vs.w, sr: sf.r });
+  if (GM.menu) render();
+}
+let fitT = 0;
+const fitSoon = () => { fit(); clearTimeout(fitT); fitT = setTimeout(fit, 250); };
+addEventListener('resize', fitSoon);
+addEventListener('orientationchange', fitSoon);
+if (window.visualViewport) visualViewport.addEventListener('resize', fitSoon);
+
 
 /* ---------- toestanden ---------- */
 const MUSIC = { title: 'titel', diff: 'titel', story: 'titel', help: 'titel', scores: 'titel', map: 'kaart', ending: 'feest', name: 'feest' };
@@ -61,7 +88,7 @@ GM.go = function (state) {
   if (state === 'title') GM.menu = makeMenu(['SPELEN', 'TOPSCORES', 'UITLEG'], 0);
 };
 
-function toast(text) { GM.toast = { text, t: 0 }; }
+function toast(text, dur = 90) { GM.toast = { text, t: 0, dur }; }
 
 /* ---------- menu-hulp ---------- */
 function makeMenu(items, sel) { return { items, sel, rects: [] }; }
@@ -387,12 +414,13 @@ function drawHUD() {
   if (GM.diff !== 'makkelijk') G.text(ctx, 'x' + GM.lives, 21, 13, '#ffffff', { outline: '#0a1026' });
   if (P.horn) ctx.drawImage(S.horn, GM.diff !== 'makkelijk' ? 38 : 21, 13);
   // midden: score, sterren, kaarsjes
-  G.text(ctx, String(GM.score).padStart(7, '0'), 200, 3, '#ffffff', { align: 'center', outline: '#0a1026' });
+  const mx = W / 2;
+  G.text(ctx, String(GM.score).padStart(7, '0'), mx, 3, '#ffffff', { align: 'center', outline: '#0a1026' });
   const starsTxt = '*' + String(GM.stars % 50).padStart(2, '0');
-  G.text(ctx, starsTxt, 176, 13, '#ffd23a', { align: 'center', outline: '#0a1026' });
+  G.text(ctx, starsTxt, mx - 24, 13, '#ffd23a', { align: 'center', outline: '#0a1026' });
   if (GM.candlesTotal) {
-    G.rect(ctx, 207, 15, 3, 6, '#f4ecd8'); G.rect(ctx, 208, 12, 1, 2, '#ffb83a');
-    G.text(ctx, GM.candlesLit + '/' + GM.candlesTotal, 213, 13, GM.candlesLit === GM.candlesTotal ? '#ffe680' : '#ffffff', { outline: '#0a1026' });
+    G.rect(ctx, mx + 7, 15, 3, 6, '#f4ecd8'); G.rect(ctx, mx + 8, 12, 1, 2, '#ffb83a');
+    G.text(ctx, GM.candlesLit + '/' + GM.candlesTotal, mx + 13, 13, GM.candlesLit === GM.candlesTotal ? '#ffe680' : '#ffffff', { outline: '#0a1026' });
   }
   // rechts: klok en tijd
   ctx.drawImage(S.clock, W - 50, 3);
@@ -444,7 +472,7 @@ function menuBackdrop(theme = 'dorp') {
   const camX = (GM.t * 0.35) % 1800;
   BG.draw(ctx, bg, camX, GM.t / 60);
   const T = S.tiles[theme].ground;
-  for (let i = -1; i < 27; i++) {
+  for (let i = -1; i < Math.ceil(W / TS) + 2; i++) {
     const x = i * TS - (camX % TS);
     ctx.drawImage(T['1000'], Math.round(x), 192); ctx.drawImage(T['0000'], Math.round(x), 208);
   }
@@ -502,7 +530,7 @@ STATES.diff = {
       { t: 'NORMAAL', c: '#ffb06a', lines: ['3 HARTJES EN 3 LEVENS', 'DE KLOK TIKT DOOR!', 'SNELLERE VIJANDEN', 'KONING KOU IS STERKER', '', 'ECHTE UITDAGING'] },
     ];
     opts.forEach((o, i) => {
-      const x = 22 + i * 186, y = 48, w = 170, h = 128, sel = m.sel === i;
+      const x = Math.round(W / 2) - 178 + i * 186, y = 48, w = 170, h = 128, sel = m.sel === i;
       m.rects.push({ x, y, w, h });
       G.panel(ctx, x, y, w, h, { border: sel ? '#ffe9a8' : '#6a78a8', holly: sel });
       G.text(ctx, o.t, x + w / 2, y + 10, sel ? o.c : '#a8b4d8', { align: 'center', scale: 2 });
@@ -520,12 +548,13 @@ STATES.story = {
   draw() {
     const camX = menuBackdrop();
     drawSnow(camX);
-    G.panel(ctx, 14, 12, W - 28, 176, { holly: true });
-    ctx.drawImage(S.hansHead, 26, 22);
-    G.text(ctx, 'OP WEG NAAR HET KERSTFEEST', 48, 27, '#ffe9a8', { scale: 1 });
+    const ox = (W - 400) >> 1;
+    G.panel(ctx, ox + 14, 12, 372, 176, { holly: true });
+    ctx.drawImage(S.hansHead, ox + 26, 22);
+    G.text(ctx, 'OP WEG NAAR HET KERSTFEEST', ox + 48, 27, '#ffe9a8', { scale: 1 });
     const lines = G.wrap(STORY, 58);
     const n = Math.min(lines.length, Math.floor(GM.st / 6) + 1);
-    for (let i = 0; i < n; i++) G.text(ctx, lines[i], 26, 44 + i * 10, '#ffffff');
+    for (let i = 0; i < n; i++) G.text(ctx, lines[i], ox + 26, 44 + i * 10, '#ffffff');
     if (GM.st > 40 && GM.t % 60 < 40) G.text(ctx, pressTxt(), W / 2, 200, '#ffffff', { align: 'center', outline: '#0a1026' });
   }
 };
@@ -540,30 +569,35 @@ const MAPN = [
 ];
 const VECHT = [[0, 150], [30, 142], [56, 138], [90, 128], [120, 118], [152, 112], [186, 116], [214, 124], [246, 126], [276, 116], [304, 108], [322, 104], [350, 96], [380, 88], [400, 84]];
 function buildMap() {
+  // de kaart is getekend voor 400 pixels breed; bij een breder beeld staat hij in het midden
+  const ox = (W - 400) >> 1;
   const c = G.mk(W, H), x = c.x;
   G.vgrad(x, 0, 0, W, H, [[0, '#dfe8f6'], [1, '#c8d6ee']], 4);
-  for (let i = 0; i < 2600; i++) { const px = G.hash(i, 1, 3) * W, py = G.hash(i, 2, 3) * H; G.px(x, px, py, G.hash(i, 3, 3) > 0.5 ? '#f4f8ff' : '#b8c8e4'); }
+  for (let i = 0; i < 2600 * W / 400; i++) { const px = G.hash(i, 1, 3) * W, py = G.hash(i, 2, 3) * H; G.px(x, px, py, G.hash(i, 3, 3) > 0.5 ? '#f4f8ff' : '#b8c8e4'); }
+  x.translate(ox, 0);
   // Lemelerberg en Sallandse Heuvelrug
   for (const [hx, hy, r] of [[118, 150, 30], [96, 186, 40], [140, 192, 30]]) { G.ellipse(x, hx, hy, r, r * 0.4, '#b4a8c8'); G.ellipse(x, hx - 4, hy - 3, r * 0.7, r * 0.25, '#ece8f4'); }
   G.text(x, 'LEMELERBERG', 118, 160, '#6a5a7a', { align: 'center' });
   // bossen
-  for (let i = 0; i < 70; i++) {
-    const px = G.hash(i, 5, 9) * W, py = 30 + G.hash(i, 6, 9) * 180;
+  for (let i = 0; i < 70 * W / 400; i++) {
+    const px = G.hash(i, 5, 9) * W - ox, py = 30 + G.hash(i, 6, 9) * 180;
     if (VECHT.some(([vx, vy]) => Math.hypot(vx - px, vy - py) < 16)) continue;
     if (MAPN.some(nd => Math.hypot(nd.x - px, nd.y - py) < 22)) continue;
     G.poly(x, [[px, py - 7], [px + 4, py + 1], [px - 4, py + 1]], '#2f6a4a'); G.px(x, px, py - 7, '#f4f8ff'); G.rect(x, px, py + 1, 1, 2, '#4a3424');
   }
   // N34
-  G.line(x, 152, 104, 230, 70, '#e8c040', 2); G.line(x, 230, 70, 314, 98, '#e8c040', 2); G.line(x, 314, 98, 400, 52, '#e8c040', 2);
+  G.line(x, 152, 104, 230, 70, '#e8c040', 2); G.line(x, 230, 70, 314, 98, '#e8c040', 2); G.line(x, 314, 98, 400 + ox, 52 - ox * 0.53, '#e8c040', 2);
   G.rect(x, 222, 60, 22, 9, '#2a8a4a'); G.text(x, 'N34', 224, 61, '#ffffff');
-  // de Vecht
-  for (let i = 0; i < VECHT.length - 1; i++) { G.line(x, VECHT[i][0], VECHT[i][1], VECHT[i + 1][0], VECHT[i + 1][1], '#5a88c8', 5); }
-  for (let i = 0; i < VECHT.length - 1; i++) { G.line(x, VECHT[i][0], VECHT[i][1] - 1, VECHT[i + 1][0], VECHT[i + 1][1] - 1, '#8ab4e8', 1); }
+  // de Vecht, tot aan de randen van het beeld
+  const V = [[-ox - 4, 150 + ox * 0.27], ...VECHT, [404 + ox, 84 - ox * 0.2]];
+  for (let i = 0; i < V.length - 1; i++) { G.line(x, V[i][0], V[i][1], V[i + 1][0], V[i + 1][1], '#5a88c8', 5); }
+  for (let i = 0; i < V.length - 1; i++) { G.line(x, V[i][0], V[i][1] - 1, V[i + 1][0], V[i + 1][1] - 1, '#8ab4e8', 1); }
   G.text(x, 'DE VECHT', 196, 128, '#3a68a8');
   // andere plaatsen
   for (const [n, px, py] of [['ZWOLLE', 10, 118], ['BALKBRUG', 70, 50]]) { G.rect(x, px - 1, py - 1, 3, 3, '#7a8aa8'); G.text(x, n, px + 4, py - 3, '#7a8aa8'); }
   G.rect(x, 325, 147, 3, 3, '#7a8aa8'); G.text(x, 'VRIEZENVEEN', 396, 144, '#7a8aa8', { align: 'right' });
   G.text(x, 'GEBOORTEPLAATS', 396, 153, '#8a9ab8', { align: 'right' }); G.text(x, 'VAN HANS', 396, 162, '#8a9ab8', { align: 'right' });
+  x.setTransform(1, 0, 0, 1, 0, 0);
   return c;
 }
 function mapPos(f) {
@@ -575,8 +609,10 @@ STATES.map = {
     if (GM.st > 40 && tapOrPress()) { SND.sfx('confirm'); GM.loadLevel(false); updateCamera(true); GM.go('play'); }
   },
   draw() {
-    if (!GM.mapImg) GM.mapImg = buildMap();
+    if (!GM.mapImg || GM.mapImg.width !== W) GM.mapImg = buildMap();
     ctx.drawImage(GM.mapImg, 0, 0);
+    const ox = (W - 400) >> 1;
+    ctx.save(); ctx.translate(ox, 0);
     const to = GM.lvIndex, from = GM.mapFrom ?? to;
     const prog = clamp((GM.st - 20) / 100, 0, 1);
     const f = from + (to - from) * prog;
@@ -610,16 +646,17 @@ STATES.map = {
       }
       G.text(ctx, nd.n, nd.x, y, done ? '#8a2a1a' : '#3a3a5a', { align: 'center', outline: '#f4f8ff' });
     });
+    ctx.restore();
     // titel en info
     G.text(ctx, 'DE ROUTE VAN HANS', W / 2, 6, '#1a2a5a', { align: 'center', scale: 2, shadow: '#9aaad0' });
     if (!GM.mapLv || GM.mapLv.num !== GM.lvIndex + 1) GM.mapLv = LEVELS[GM.lvIndex]();
     const lv = GM.mapLv;
     const lines = G.wrap(lv.intro, 62);
     const ph = 24 + lines.length * 9;
-    G.panel(ctx, 8, H - ph - 6, W - 16, ph, { holly: true });
-    G.text(ctx, 'LEVEL ' + lv.num + ' - ' + lv.name.toUpperCase(), 22, H - ph + 1, '#ffe9a8');
-    G.text(ctx, 'KLOK ' + CLOCKS[GM.lvIndex], W - 22, H - ph + 1, '#c8d4f0', { align: 'right' });
-    lines.forEach((l, i) => G.text(ctx, l, 22, H - ph + 13 + i * 9, '#ffffff'));
+    G.panel(ctx, ox + 8, H - ph - 6, 384, ph, { holly: true });
+    G.text(ctx, 'LEVEL ' + lv.num + ' - ' + lv.name.toUpperCase(), ox + 22, H - ph + 1, '#ffe9a8');
+    G.text(ctx, 'KLOK ' + CLOCKS[GM.lvIndex], ox + 378, H - ph + 1, '#c8d4f0', { align: 'right' });
+    lines.forEach((l, i) => G.text(ctx, l, ox + 22, H - ph + 13 + i * 9, '#ffffff'));
     if (GM.st > 40 && GM.t % 60 < 40) G.text(ctx, pressTxt(), W / 2, H - ph - 18, '#1a2a5a', { align: 'center', outline: '#f4f8ff' });
   }
 };
@@ -770,6 +807,8 @@ const ENDING = [
   'Zelfs Koning Kou mag mee-feesten. Hij is nu een klein en vriendelijk sneeuwpopje.',
 ];
 function buildHallInside() {
+  // podium, spandoek en boom staan in het midden; muren en vloer lopen door tot de randen
+  const ox = (W - 400) >> 1, mid = () => x.setTransform(1, 0, 0, 1, ox, 0), full = () => x.setTransform(1, 0, 0, 1, 0, 0);
   const c = G.mk(W, H), x = c.x;
   G.vgrad(x, 0, 0, W, H, [[0, '#1a1438'], [0.6, '#2a2050'], [1, '#3a2a50']], 5);
   // spanten en spots
@@ -779,18 +818,22 @@ function buildHallInside() {
   G.rect(x, 0, 60, W, 100, '#4a2030');
   for (let i = 0; i < W; i += 6) G.rect(x, i, 60, 2, 100, '#5a2a3a');
   // spandoek
+  mid();
   G.rect(x, 90, 30, 220, 20, '#c8283a'); G.rect(x, 90, 30, 220, 2, '#ffd23a'); G.rect(x, 90, 48, 220, 2, '#ffd23a');
   G.text(x, 'KERSTFEEST BAALDERBORG', 200, 36, '#ffffff', { align: 'center', shadow: '#6a0a10' });
   // slingers
+  full();
   for (let t = 0; t <= 1; t += 0.01) { G.px(x, t * W, 14 + Math.sin(t * Math.PI * 6) * 6, '#2f8a3e'); }
   // podium
-  G.rect(x, 196, 150, 204, 14, '#6a3a22'); G.rect(x, 196, 150, 204, 2, '#9a6a3a');
-  for (let i = 200; i < W; i += 12) G.rect(x, i, 153, 1, 11, '#5a2e1a');
+  mid();
+  G.rect(x, 196, 150, 204 + ox, 14, '#6a3a22'); G.rect(x, 196, 150, 204 + ox, 2, '#9a6a3a');
+  for (let i = 200; i < 400 + ox; i += 12) G.rect(x, i, 153, 1, 11, '#5a2e1a');
   // kerstboom op het podium
   pine(x, 360, 150, 80, { lights: false, dark: '#174a2a', mid: '#1e5a34', light: '#2a6a40', snow: '#2a6a40', snow2: '#1e5a34' });
   // katheder
   G.rect(x, 288, 126, 16, 24, '#5a3420'); G.rect(x, 286, 124, 20, 3, '#7a4a2a');
   // vloer
+  full();
   G.rect(x, 0, 160, W, 64, '#5a4a40');
   for (let i = 0; i < W; i += 16) G.rect(x, i, 160, 1, 64, '#4a3a32');
   for (let j = 164; j < H; j += 8) G.rect(x, 0, j, W, 1, '#4e3e36');
@@ -809,8 +852,10 @@ STATES.ending = {
     if (GM.st > 420 && tapOrPress()) { SND.sfx('confirm'); GM.go('name'); }
   },
   draw() {
-    if (!GM.hallInside) GM.hallInside = buildHallInside();
+    if (!GM.hallInside || GM.hallInside.width !== W) GM.hallInside = buildHallInside();
     ctx.drawImage(GM.hallInside, 0, 0);
+    const ox = (W - 400) >> 1;
+    ctx.save(); ctx.translate(ox, 0);
     // twinkelende lampjes in de boom
     for (let i = 0; i < 24; i++) { const f = G.hash(i, 2, 7), yy = 76 + f * 66, xx = 360 + (G.hash(i, 3, 7) - 0.5) * 50 * ((yy - 70) / 80); if (Math.sin(GM.st * 0.1 + i) > -0.2) G.px(ctx, xx, yy, LIGHT_COLS[i % 6]); }
     G.rect(ctx, 358, 68, 5, 5, '#ffe680');
@@ -831,6 +876,7 @@ STATES.ending = {
     const pose = walking ? 'walk' + (Math.floor(GM.st / 7) % 4) : (GM.st > 260 ? (Math.floor(GM.st / 24) % 2 ? 'win' : 'happy') : 'idle0');
     ctx.drawImage(S.hans[pose], Math.round(hx), 119);
     if (GM.st > 150) { const kk = S.bossFrame('happy', 0.3)[0]; ctx.drawImage(kk, Math.round(hx - 30), 150 - kk.height + 1); }
+    ctx.restore();
     // confetti
     for (const c of GM.confetti || []) G.rect(ctx, c.x, c.y, 2, 2, c.col);
     // teksten
@@ -844,7 +890,7 @@ STATES.ending = {
       G.text(ctx, 'VROLIJK KERSTFEEST', W / 2, 58, '#ffd23a', { align: 'center', scale: 3, shadow: '#8a1a1a' });
       G.text(ctx, 'EN EEN GEZEGEND 2027!', W / 2, 84, '#ffffff', { align: 'center', scale: 2, shadow: '#1a1a4a' });
       if (GM.st > 330) {
-        const px = 244, py = 170;
+        const px = ox + 244, py = 170;
         G.panel(ctx, px, py, 150, 46, { holly: true });
         G.text(ctx, 'EINDSCORE ' + GM.score, px + 75, py + 7, '#ffe9a8', { align: 'center' });
         G.text(ctx, 'STERREN ' + GM.stars + ' - ' + GM.diff.toUpperCase(), px + 75, py + 18, '#ffffff', { align: 'center' });
@@ -871,6 +917,7 @@ async function submitName(skip) {
   const inp = document.getElementById('nameIn');
   const name = inp.value;
   inp.blur();
+  setTimeout(() => { scrollTo(0, 0); fitSoon(); }, 60);
   if (!skip && name.trim()) {
     const reached = GM.finished ? 5 : GM.reached;
     GM.go('scores');
@@ -896,7 +943,7 @@ STATES.scores = {
     drawSnow(camX);
     G.text(ctx, 'TOPSCORES', W / 2, 8, '#ffd23a', { align: 'center', scale: 2, shadow: '#8a1a1a' });
     ['makkelijk', 'normaal'].forEach((d, k) => {
-      const x = 12 + k * 194, y = 28, w = 182;
+      const x = Math.round(W / 2) - 188 + k * 194, y = 28, w = 182;
       G.panel(ctx, x, y, w, 164, { holly: k === 0 });
       G.text(ctx, d.toUpperCase(), x + w / 2, y + 7, d === 'makkelijk' ? '#8ae08a' : '#ffb06a', { align: 'center' });
       const list = SB.lists[d];
@@ -927,13 +974,15 @@ STATES.help = {
   draw() {
     const camX = menuBackdrop();
     drawSnow(camX);
-    G.panel(ctx, 8, 6, W - 16, 196, { holly: true });
+    const ox = (W - 400) >> 1;
+    G.panel(ctx, ox + 8, 6, 384, 196, { holly: true });
+    ctx.save(); ctx.translate(ox, 0);
     const ln = (img, x, y, a, b, c, sc = 1) => {
       if (img) { const iw = Math.round(img.width * sc), ih = Math.round(img.height * sc); ctx.drawImage(img, x + Math.round((22 - iw) / 2), y + 6 - Math.round(ih / 2), iw, ih); }
       G.text(ctx, a, x + 26, y, '#ffe9a8'); if (b) G.text(ctx, b, x + 26, y + 9, '#ffffff'); if (c) G.text(ctx, c, x + 26, y + 18, '#ffffff');
     };
     if (GM.helpPage === 0) {
-      G.text(ctx, 'ZO SPEEL JE', W / 2, 13, '#ffd23a', { align: 'center', scale: 2 });
+      G.text(ctx, 'ZO SPEEL JE', 200, 13, '#ffd23a', { align: 'center', scale: 2 });
       const k = IN.touch;
       G.text(ctx, k ? 'KNOPPEN < >  LOPEN' : 'PIJLTJES < >  OF  A / D   LOPEN', 24, 36, '#ffffff');
       G.text(ctx, k ? 'KNOP A  SPRINGEN (LANGER = HOGER)' : 'SPATIE / Z / PIJL OMHOOG   SPRINGEN (LANGER = HOGER)', 24, 47, '#ffffff');
@@ -944,7 +993,7 @@ STATES.help = {
       ln(S.candle[1], 24, 130, 'KAARSJES: LOOP ERLANGS OM ZE AAN TE STEKEN', 'ALLEMAAL AAN? DAN KRIJG JE EEN GROTE BONUS');
       ln(S.blazer[0], 14, 160, '   MIDWINTERHOORNBLAZER: HIER GA JE VERDER', '   ALS HET EVEN MISGAAT');
     } else {
-      G.text(ctx, 'VRIENDEN EN VIJANDEN', W / 2, 13, '#ffd23a', { align: 'center', scale: 2 });
+      G.text(ctx, 'VRIENDEN EN VIJANDEN', 200, 13, '#ffd23a', { align: 'center', scale: 2 });
       ln(S.goose[0][0], 16, 32, 'GANS', 'SPRING EROP');
       ln(S.hedge[0][0], 16, 54, 'EGEL: PRIKT!', 'SPRING EROVERHEEN');
       ln(S.snowman[0][0], 16, 76, 'SNEEUWPOP', 'GOOIT MET SNEEUW.', 'TWEE KEER OPSPRINGEN!', 0.8);
@@ -959,21 +1008,25 @@ STATES.help = {
       ln(S.mug, 204, 124, 'WARME CHOCOMEL', 'EVEN ONOVERWINNELIJK');
       ln(S.bossFrame('angry', 0.3)[0], 204, 154, 'KONING KOU', 'SPRING OP ZIJN HOOFD', 'ALS HIJ DUIZELIG IS');
     }
+    ctx.restore();
     if (GM.t % 60 < 40) G.text(ctx, (IN.touch ? 'TIK' : 'SPATIE') + ' = ' + (GM.helpPage === 0 ? 'VOLGENDE' : 'TERUG'), W / 2, 210, '#ffffff', { align: 'center', outline: '#0a1026' });
   }
 };
 
 /* ---------- knoppen boven in beeld ---------- */
-function syncMute() { document.getElementById('btnMute').classList.toggle('off', SND.muted); }
+function syncMute() { KN.sync(); }
 document.getElementById('btnMute').addEventListener('click', e => { SND.init(); SND.setMuted(!SND.muted); syncMute(); toast(SND.muted ? 'GELUID UIT' : 'GELUID AAN'); e.currentTarget.blur(); });
 document.getElementById('btnPause').addEventListener('click', e => { SND.init(); IN.press('pause'); e.currentTarget.blur(); });
 document.getElementById('btnFull').addEventListener('click', e => {
-  const d = document;
-  if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
-  else { const el = d.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen || (() => { })).call(el); try { screen.orientation.lock('landscape').catch(() => { }); } catch (_) { } }
   e.currentTarget.blur();
-  setTimeout(fit, 300);
+  // een iPhone laat een website niet zelf schermvullend worden: als app op het beginscherm wel
+  if (!KN.toggleFull()) {
+    const ios = /iPhone|iPod/.test(navigator.userAgent);
+    toast(ios ? 'TIP: DEEL-KNOP > ZET OP BEGINSCHERM' : 'VOLLEDIG SCHERM KAN HIER NIET', ios ? 300 : 120);
+  }
+  setTimeout(fitSoon, 150);
 });
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { KN.sync(); fitSoon(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && GM.state === 'play') { GM.pauseMenu = makeMenu(['DOORGAAN', 'LEVEL OPNIEUW', 'GELUID AAN/UIT', 'STOPPEN'], 0); GM.go('pause'); }
 });
@@ -986,10 +1039,11 @@ function step() {
   GM.t++; GM.st++;
   updateSnow();
   STATES[GM.state].update();
-  if (GM.toast) { GM.toast.t++; if (GM.toast.t > 90) GM.toast = null; }
+  if (GM.toast) { GM.toast.t++; if (GM.toast.t > GM.toast.dur) GM.toast = null; }
   IN.endFrame();
 }
 function render() {
+  KN.mode(GM.state);
   STATES[GM.state].draw();
   if (GM.toast) {
     const w = G.textW(GM.toast.text) + 14;
@@ -1007,11 +1061,14 @@ function frame(now) {
 }
 
 S.build();
+KN.build();
+IN.onmode = fitSoon;
+IN.setupNoZoom();
 IN.setupTouch();
 IN.setupCanvas(cv);
 syncMute();
-fit();
 if (PARAMS.get('diff')) GM.diff = PARAMS.get('diff') === 'makkelijk' ? 'makkelijk' : 'normaal';
 GM.go('title');
+fit();
 if (PARAMS.get('level')) GM.newGame(GM.diff);
 requestAnimationFrame(frame);
