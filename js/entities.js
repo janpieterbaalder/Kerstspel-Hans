@@ -548,7 +548,7 @@ function makeFloe(x, y, x0, x1, wTiles) {
 // Ritme: twee sprongen (de grond trilt), een salvo sneeuwballen en dan (normaal) een glijpartij
 // over het ijs. Duizelig wordt hij alleen door de midwinterhoorn, of als hij tegen de muur knalt
 // omdat Hans over hem heen sprong. Alleen als hij duizelig is kun je op zijn hoofd springen.
-// Elke treffer maakt hem kleiner, sneller en feller, met meer sneeuwballen.
+// Elke treffer maakt hem kleiner, sneller en feller: meer sneeuwballen en (normaal) ijsgolven.
 // Makkelijk: twee treffers, en na zijn sneeuwballen wordt hij vanzelf even duizelig.
 function makeBoss(x, y) {
   const easy = GM.diff === 'makkelijk';
@@ -601,8 +601,18 @@ function makeBoss(x, y) {
           e.vx = 0;
           if (e.landed === false) {
             e.landed = true; e.landT = e.t;
+            const escaped = e.escape; e.escape = false;
             SND.sfx('thud'); GM.cam.shake = 10; puff(e.x + e.w / 2, e.y + e.h, 10);
-            if (!easy && P.onGround && Math.abs(P.x - e.x) < 160) { P.vy = -2.5; P.hurtT = 10; }
+            if (!easy) {
+              const waves = hits > 0 && !escaped;
+              if (!waves && P.onGround && Math.abs(P.x - e.x) < 160) { P.vy = -2.5; P.hurtT = 10; }
+              // na de eerste treffer: ijsgolven over de grond (overheen springen),
+              // maar niet bij de landing van zijn wegsprong vlak na een treffer
+              if (waves) {
+                const sp = 1.7 + hits * 0.3;
+                GM.ents.push(makeIceWave(e.x - 4, e.y + e.h, -1, sp), makeIceWave(e.x + e.w + 4, e.y + e.h, 1, sp));
+              }
+            }
           }
           if (e.t - e.landT > (easy ? 34 : Math.max(8, 24 - hits * 5))) {
             if (e.hops >= 2) { e.state = 'throw'; e.st = 0; e.thrown = 0; e.gap = easy ? 28 : Math.max(16, 24 - hits * 3); }
@@ -656,7 +666,7 @@ function makeBoss(x, y) {
         if (e.st > 50) {
           e.state = 'hop'; e.st = 0; e.hops = 0;
           // normaal: hij springt weg van Hans, zodat je niet kunt blijven staan
-          if (!easy) { e.vy = -7; e.vx = (P.x < e.x ? 1 : -1) * 2.2; e.landed = false; e.hops = 1; }
+          if (!easy) { e.vy = -7; e.vx = (P.x < e.x ? 1 : -1) * 2.2; e.landed = false; e.hops = 1; e.escape = true; }
         }
       }
       // botsing met Hans (raakvlak volgt de ronde sneeuwpop: kroonpunten en hoeken tellen niet mee)
@@ -674,6 +684,7 @@ function makeBoss(x, y) {
           addScore(1000, e.x + e.w / 2, e.y - 10);
           puff(e.x + e.w / 2, e.y, 14);
           e.safeT = 110;   // na een treffer kan hij Hans even niet raken (ook niet met zijn wegsprong)
+          for (const o of GM.ents) if (o.type === 'icewave') o.dead = true;
           if (e.hp <= 0) {
             e.state = 'melt'; e.st = 0; e.harm = false; e.baseY = e.y + e.h;
             bubble('Brrr... sorry! Mag ik ook mee naar het feest?', e, 260, -6);
@@ -721,6 +732,36 @@ function makeBoss(x, y) {
           c.drawImage(S.star[Math.floor(e.t / 4 + i) % 4], Math.round(e.x + e.w / 2 + Math.cos(a) * 18 - 6 - cx), Math.round(dy + 4 + Math.sin(a) * 5));
         }
       }
+    }
+  };
+}
+
+// ijsgolf die Koning Kou bij het landen over de grond stuurt. Eerst groeit hij even uit de grond
+// (ongevaarlijk, zodat je tijd hebt om te reageren), daarna schuift hij weg.
+const WAVE_RISE = 18;
+function makeIceWave(x, gy, dir, sp) {
+  return {
+    type: 'icewave', x: x - 6, y: gy - 10, w: 12, h: 10, vx: dir * sp, harm: false, stomp: false, t: 0,
+    update(e) {
+      e.t++;
+      if (e.t < WAVE_RISE) return;
+      e.harm = true;
+      e.x += e.vx;
+      if (e.x < GM.minX - 12 || e.x > GM.lv.w * TS || e.t > 260) { e.dead = true; return; }
+      if (e.t % 5 === 0) puff(e.x + 5, e.y + 7, 1, '#cfe8ff');
+    },
+    onHorn(e) { e.dead = true; puff(e.x + 5, e.y + 4, 6, '#cfe8ff'); },
+    onTouch(e) { e.dead = true; puff(e.x + 5, e.y + 4, 6, '#cfe8ff'); },
+    draw(e, c, cx) {
+      const x = Math.round(e.x - cx), y = Math.round(e.y), f = Math.floor(e.t / 4) % 2;
+      const grow = Math.min(1, e.t / WAVE_RISE);
+      c.save();
+      if (grow < 1) { const vis = Math.ceil(11 * grow); c.beginPath(); c.rect(x - 2, y + 10 - vis, 16, vis); c.clip(); }
+      // drie ijspunten met een donkerblauwe rand, zodat ze opvallen op de sneeuw
+      const spike = (sx, h) => { G.rect(c, x + sx - 1, y + 9 - h, 4, h, '#2a5a9a'); G.rect(c, x + sx, y + 10 - h, 2, h - 1, '#bfe2ff'); G.px(c, x + sx, y + 10 - h, '#ffffff'); };
+      spike(1, 5 + f); spike(5, 9); spike(9, 6 - f);
+      G.rect(c, x - 1, y + 8, 14, 2, '#2a5a9a'); G.rect(c, x, y + 8, 12, 1, '#7ab4e8');
+      c.restore();
     }
   };
 }
