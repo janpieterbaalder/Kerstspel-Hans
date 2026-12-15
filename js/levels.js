@@ -125,6 +125,7 @@ LEVELS.push(() => {
   L.stars(8, 5, 4);
   L.blocks(11, 4, '?!?');
   L.e('goose', 18, 12);
+  L.sign(20, 12, 'Pas op voor de hulst: die prikt! Spring eroverheen.');
   L.holly(22, 2);
   L.candle(26, 12);
   L.ground(28, 36, 4); L.ground(36, 42, 6);

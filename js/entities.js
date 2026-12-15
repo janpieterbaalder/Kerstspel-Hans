@@ -27,7 +27,9 @@ function collideX(b, lv) {
 function collideY(b, lv, prevBottom, noOneWay) {
   const x0 = Math.floor(b.x / TS), x1 = Math.floor((b.x + b.w - 1) / TS);
   if (b.vy > 0) {
-    const ty = Math.floor((b.y + b.h - 1) / TS);
+    // de tegel onder de voeten: wie een fractie in de grond zakt, staat meteen weer
+    // (met '- 1' viel Hans om de beurt een frame 'door de lucht': trillen en stofwolkjes)
+    const ty = Math.floor((b.y + b.h) / TS);
     for (let tx = x0; tx <= x1; tx++) {
       const t = tileAt(lv, tx, ty);
       if (SOLID.has(t) || (!noOneWay && ONEWAY.has(t) && prevBottom <= ty * TS + 1)) {
@@ -93,8 +95,8 @@ function playerUpdate() {
   if (dir !== 0) P.runT++; else P.runT = 0;
   let maxV = 1.6 + Math.min(1, Math.max(0, (P.runT - 18) / 40)) * 0.95;
   if (P.auto) maxV = 1.3;
-  const accel = P.onGround ? (ice ? 0.045 : 0.15) : 0.09;
-  const fric = P.onGround ? (ice ? 0.012 : 0.2) : 0.035;
+  const accel = P.onGround ? (ice ? 0.065 : 0.13) : 0.09;
+  const fric = P.onGround ? (ice ? 0.022 : 0.13) : 0.035;
   P.skid = false;
   if (P.hurtT > 0) P.hurtT--;
   else if (dir !== 0) {

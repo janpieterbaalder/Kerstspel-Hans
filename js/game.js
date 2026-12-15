@@ -561,13 +561,13 @@ function buildMap() {
   G.text(x, 'DE VECHT', 196, 128, '#3a68a8');
   // andere plaatsen
   for (const [n, px, py] of [['ZWOLLE', 10, 118], ['BALKBRUG', 70, 50]]) { G.rect(x, px - 1, py - 1, 3, 3, '#7a8aa8'); G.text(x, n, px + 4, py - 3, '#7a8aa8'); }
-  G.rect(x, 333, 147, 3, 3, '#7a8aa8'); G.text(x, 'VRIEZENVEEN', 338, 144, '#7a8aa8');
-  G.text(x, 'GEBOORTEPLAATS', 338, 153, '#8a9ab8'); G.text(x, 'VAN HANS', 338, 162, '#8a9ab8');
+  G.rect(x, 325, 147, 3, 3, '#7a8aa8'); G.text(x, 'VRIEZENVEEN', 396, 144, '#7a8aa8', { align: 'right' });
+  G.text(x, 'GEBOORTEPLAATS', 396, 153, '#8a9ab8', { align: 'right' }); G.text(x, 'VAN HANS', 396, 162, '#8a9ab8', { align: 'right' });
   return c;
 }
 function mapPos(f) {
   const a = MAPN[Math.floor(f)], b = MAPN[Math.min(MAPN.length - 1, Math.floor(f) + 1)], t = f - Math.floor(f);
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - Math.abs(Math.sin(t * Math.PI * 4)) * 3 };
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, dir: b.x < a.x ? -1 : 1 };
 }
 STATES.map = {
   update() {
@@ -591,11 +591,24 @@ STATES.map = {
       const done = i <= to;
       if (i === 4) { G.rect(ctx, nd.x - 7, nd.y - 6, 14, 9, '#4a5c80'); G.rect(ctx, nd.x - 7, nd.y - 8, 14, 2, '#f4f8ff'); G.rect(ctx, nd.x - 2, nd.y - 2, 4, 5, '#ffd080'); }
       else { G.rect(ctx, nd.x - 4, nd.y - 4, 8, 8, '#1a1026'); G.rect(ctx, nd.x - 3, nd.y - 3, 6, 6, done ? '#ffd23a' : '#f4f0e4'); }
-      const below = i === 2;
-      G.text(ctx, nd.n, nd.x, below ? nd.y + 7 : nd.y - 14, done ? '#8a2a1a' : '#3a3a5a', { align: 'center', outline: '#f4f8ff' });
     });
+    // Hans zelf, helemaal: lopend onderweg, stilstaand als hij er is
     const p = mapPos(f);
-    ctx.drawImage(S.hansHead, Math.round(p.x - 8), Math.round(p.y - 18));
+    const moving = to !== from && prog > 0 && prog < 1;
+    const pose = moving ? 'walk' + (Math.floor(GM.t / 7) % 4) : (Math.floor(GM.t / 40) % 2 ? 'idle1' : 'idle0');
+    const hx = Math.round(p.x) - 11, hy = Math.round(p.y) - 30;
+    G.rect(ctx, hx + 5, hy + 30, 12, 2, 'rgba(20,30,70,0.28)');
+    ctx.drawImage(S.hans[pose + (moving && p.dir < 0 ? '_L' : '')], hx, hy);
+    // plaatsnamen erna, zodat Hans ze niet bedekt: boven hem schuift de naam mee omhoog
+    MAPN.forEach((nd, i) => {
+      const done = i <= to, below = i === 2;
+      let y = below ? nd.y + 7 : nd.y - 14;
+      if (!below) {
+        const d = Math.abs(p.x - nd.x), dy = Math.abs(p.y - nd.y);
+        if (dy < 30) y -= Math.round(clamp(1 - (d - 8) / 22, 0, 1) * 24);
+      }
+      G.text(ctx, nd.n, nd.x, y, done ? '#8a2a1a' : '#3a3a5a', { align: 'center', outline: '#f4f8ff' });
+    });
     // titel en info
     G.text(ctx, 'DE ROUTE VAN HANS', W / 2, 6, '#1a2a5a', { align: 'center', scale: 2, shadow: '#9aaad0' });
     if (!GM.mapLv || GM.mapLv.num !== GM.lvIndex + 1) GM.mapLv = LEVELS[GM.lvIndex]();
@@ -931,12 +944,13 @@ STATES.help = {
       ln(S.blazer[0], 14, 160, '   MIDWINTERHOORNBLAZER: HIER GA JE VERDER', '   ALS HET EVEN MISGAAT');
     } else {
       G.text(ctx, 'VRIENDEN EN VIJANDEN', W / 2, 13, '#ffd23a', { align: 'center', scale: 2 });
-      ln(S.goose[0][0], 16, 34, 'GANS', 'SPRING EROP');
-      ln(S.hedge[0][0], 16, 58, 'EGEL: PRIKT!', 'SPRING EROVERHEEN');
-      ln(S.snowman[0][0], 16, 84, 'SNEEUWPOP', 'GOOIT MET SNEEUW.', 'TWEE KEER OPSPRINGEN!', 0.8);
-      ln(S.crow[0][0], 16, 116, 'KRAAI', 'SPRING EROP');
-      ln(S.sheep[0][0], 16, 140, 'SCHAAP', 'EEN TRAMPOLINE!', '', 0.85);
-      ln(S.tractor[0][0], 16, 166, 'TREKKER', 'SPRING EROVERHEEN', '', 0.46);
+      ln(S.goose[0][0], 16, 32, 'GANS', 'SPRING EROP');
+      ln(S.hedge[0][0], 16, 54, 'EGEL: PRIKT!', 'SPRING EROVERHEEN');
+      ln(S.snowman[0][0], 16, 76, 'SNEEUWPOP', 'GOOIT MET SNEEUW.', 'TWEE KEER OPSPRINGEN!', 0.8);
+      ln(S.crow[0][0], 16, 106, 'KRAAI', 'SPRING EROP');
+      ln(S.sheep[0][0], 16, 128, 'SCHAAP', 'EEN TRAMPOLINE!', '', 0.85);
+      ln(S.tractor[0][0], 16, 150, 'TREKKER', 'SPRING EROVERHEEN', '', 0.46);
+      ln(S.holly, 16, 172, 'HULST: PRIKT!', 'NIET AANKOMEN');
       ln(S.horn, 204, 34, 'MIDWINTERHOORN', 'VERJAAGT VIJANDEN');
       ln(S.knieper, 204, 58, 'KNIEPERTJE', '+1 HARTJE');
       ln(S.weg, 204, 80, 'KRENTENWEGGE', 'EXTRA LEVEN');
