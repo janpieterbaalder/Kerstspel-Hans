@@ -603,11 +603,12 @@ BG.hall = function (doorOpen) {
 
 /* ---------- lucht ---------- */
 const SKIES = {
-  dorp: [[0, '#4a6fb8'], [0.45, '#86a8dc'], [0.8, '#c8d6ee'], [1, '#f6d8cc']],
-  heide: [[0, '#3d5a9a'], [0.4, '#7c8cc0'], [0.72, '#d8a8a0'], [1, '#ffd49a']],
-  ijs: [[0, '#23295e'], [0.32, '#5a3f86'], [0.6, '#c45a7a'], [0.8, '#f2876a'], [1, '#ffc878']],
-  stad: [[0, '#060a20'], [0.5, '#121c48'], [0.85, '#243670'], [1, '#3a4a86']],
-  plein: [[0, '#070b26'], [0.55, '#16224e'], [1, '#3a3a7a']],
+  // 11:00 ochtend, 11:45 helder, 12:30 middagzon, 13:00 sneeuwlucht, 13:25 zware sneeuwwolken
+  dorp: [[0, '#4a6fb8'], [0.45, '#86a8dc'], [0.8, '#c8d6ee'], [1, '#eaf0f8']],
+  heide: [[0, '#4676be'], [0.42, '#88acdc'], [0.78, '#cad9ee'], [1, '#eef2f8']],
+  ijs: [[0, '#5c80c0'], [0.4, '#9ab6dc'], [0.75, '#d4e0ee'], [1, '#f0eee8']],
+  stad: [[0, '#727fa0'], [0.5, '#9ea8c0'], [0.85, '#c4cad8'], [1, '#d4d8e2']],
+  plein: [[0, '#545e7c'], [0.55, '#7e88a4'], [1, '#acb2c4']],
 };
 
 function cloud(c, cx, cy, w, cols, seed) {
@@ -622,34 +623,28 @@ function cloud(c, cx, cy, w, cols, seed) {
 function skyCanvas(theme) {
   const c = G.mk(W, H), x = c.x;
   G.vgrad(x, 0, 0, W, H, SKIES[theme], 6);
-  const night = theme === 'stad' || theme === 'plein';
+  // het is overdag (de kerstviering begint om half twee): geen maan en sterren
   const stars = [];
-  if (night || theme === 'ijs') {
-    const r = G.rng(theme === 'ijs' ? 9 : 4);
-    const n = night ? 140 : 40;
-    for (let i = 0; i < n; i++) {
-      const sx = Math.floor(r() * W), sy = Math.floor(r() * (night ? 150 : 60));
-      const b = r();
-      G.px(x, sx, sy, b > 0.8 ? '#ffffff' : (b > 0.4 ? '#b8c8ff' : '#6a7ab8'));
-      if (b > 0.9) stars.push({ x: sx, y: sy, ph: r() * 6 });
-    }
-  }
-  if (night) {
-    // maan met halo
-    for (let rr = 26; rr > 12; rr -= 4) G.ellipse(x, 330, 40, rr, rr, G.mix('#3a4a86', '#8a9ad0', (26 - rr) / 26 * 0.5));
-    G.ellipse(x, 330, 40, 11, 11, '#f6f0d8');
-    G.ellipse(x, 334, 37, 10, 10, '#f6f0d8');
-    G.ellipse(x, 326, 38, 2.5, 2, '#dcd6bc'); G.ellipse(x, 333, 44, 2, 2, '#dcd6bc'); G.ellipse(x, 329, 46, 1.5, 1.5, '#e4dec4');
-    cloud(x, 90, 50, 90, ['#3a4a80', '#2a3668', '#1e2850'], 3);
-    cloud(x, 250, 80, 70, ['#4a5a90', '#2e3a6e', '#222c56'], 8);
+  if (theme === 'plein') {
+    // zware sneeuwwolken: Koning Kou is in de buurt
+    cloud(x, 70, 30, 150, ['#8e98b0', '#727c96', '#5c6682'], 3);
+    cloud(x, 250, 50, 140, ['#8a94ac', '#6e7892', '#58627e'], 8);
+    cloud(x, 380, 24, 110, ['#949eb6', '#78829c', '#626c88'], 12);
+    cloud(x, 170, 84, 90, ['#9aa4ba', '#808aa2', '#6a748e'], 14);
+  } else if (theme === 'stad') {
+    // grijze sneeuwlucht
+    cloud(x, 80, 38, 140, ['#d0d6e2', '#b4bccc', '#98a2b8'], 3);
+    cloud(x, 270, 58, 130, ['#ccd2de', '#aeb6c8', '#929cb4'], 8);
+    cloud(x, 370, 26, 90, ['#d4dae4', '#b8c0d0', '#9ca6bc'], 11);
   } else if (theme === 'ijs') {
-    for (let rr = 40; rr > 16; rr -= 6) G.ellipse(x, 260, 168, rr, rr, G.mix('#f2876a', '#ffe0a0', (40 - rr) / 40 * 0.7));
-    G.ellipse(x, 260, 168, 16, 16, '#fff0c0');
-    cloud(x, 110, 70, 110, ['#ffb0a0', '#d0708a', '#8a4a7a'], 5);
-    cloud(x, 330, 50, 80, ['#ffc0a8', '#c8688a', '#7a4078'], 6);
+    // lage winterzon rond het middaguur
+    for (let rr = 34; rr > 14; rr -= 5) G.ellipse(x, 300, 64, rr, rr, G.mix('#c8d8ec', '#fff2cc', (34 - rr) / 34 * 0.8));
+    G.ellipse(x, 300, 64, 13, 13, '#fff6dc');
+    cloud(x, 110, 60, 110, ['#ffffff', '#e2eaf6', '#b8c6e0'], 5);
+    cloud(x, 210, 34, 70, ['#ffffff', '#e6ecf8', '#c0cce6'], 6);
   } else if (theme === 'heide') {
-    cloud(x, 80, 60, 100, ['#ffe8d8', '#d8b0b8', '#a08aa8'], 2);
-    cloud(x, 300, 40, 80, ['#ffeedd', '#d8b8c0', '#a090b0'], 7);
+    cloud(x, 80, 60, 100, ['#ffffff', '#e2eaf6', '#b4c2e0'], 2);
+    cloud(x, 300, 40, 80, ['#ffffff', '#e6ecf8', '#bcc8e4'], 7);
   } else {
     cloud(x, 70, 40, 110, ['#ffffff', '#dfe8f6', '#b0c0e0'], 1);
     cloud(x, 290, 70, 90, ['#ffffff', '#e4ecf8', '#b8c6e4'], 4);
@@ -774,15 +769,15 @@ function buildIjs(Lw) {
   const far = layer(Lw, 0.1), mid = layer(Lw, 0.32), near = layer(Lw, 0.62);
   let x = far.c.x;
   const fw = far.c.width;
-  G.rect(x, 0, 168, fw, H - 168, '#d8c8d8');
-  for (let y = 168; y < H; y += 3) G.rect(x, 0, y, fw, 1, '#c8b4c8');
-  for (let i = 0; i < fw; i += 6) { const h = 18 + G.hash(i, 3, 3) * 16; if (G.hash(i, 4, 4) > 0.3) { G.rect(x, i, 168 - h, 2, h, '#4a3a5a'); G.ellipse(x, i + 1, 168 - h * 0.7, 2.5, h * 0.35, '#5a4a6a'); } }
+  G.rect(x, 0, 168, fw, H - 168, '#dde4f0');
+  for (let y = 168; y < H; y += 3) G.rect(x, 0, y, fw, 1, '#ccd4e4');
+  for (let i = 0; i < fw; i += 6) { const h = 18 + G.hash(i, 3, 3) * 16; if (G.hash(i, 4, 4) > 0.3) { G.rect(x, i, 168 - h, 2, h, '#7c88a6'); G.ellipse(x, i + 1, 168 - h * 0.7, 2.5, h * 0.35, '#8c98b4'); } }
   for (let i = 60; i < fw; i += 180) {
-    G.rect(x, i, 156, 20, 12, '#3a2a4a'); G.poly(x, [[i - 3, 156], [i + 10, 146], [i + 23, 156]], '#f0e0f0');
+    G.rect(x, i, 156, 20, 12, '#6c7898'); G.poly(x, [[i - 3, 156], [i + 10, 146], [i + 23, 156]], '#f2f6fc');
     G.px(x, i + 4, 160, '#ffd978'); G.px(x, i + 14, 160, '#ffd978');
   }
   // kerktorentje van Bruchterveld
-  G.rect(x, 210, 140, 8, 28, '#3a2a4a'); G.poly(x, [[209, 140], [214, 126], [219, 140]], '#3a2a4a'); G.px(x, 214, 124, '#ffd23a');
+  G.rect(x, 210, 140, 8, 28, '#6c7898'); G.poly(x, [[209, 140], [214, 126], [219, 140]], '#6c7898'); G.px(x, 214, 124, '#ffd23a');
   far.labels.push({ x: 214, name: 'Bruchterveld' });
   // midden: oever met knotwilgen, schaatsers op de Vecht, koek-en-zopie
   x = mid.c.x;
@@ -819,13 +814,13 @@ function buildStad(Lw) {
   const fw = far.c.width;
   for (let i = 0; i < fw; i += 14) {
     const h = 26 + G.hash(i, 1, 1) * 26;
-    G.rect(x, i, 176 - h, 13, h + 48, '#18224c');
-    G.poly(x, [[i - 1, 176 - h], [i + 6, 168 - h], [i + 14, 176 - h]], '#1e2a58');
-    G.px(x, i + 6, 168 - h, '#c8d4f8');
+    G.rect(x, i, 176 - h, 13, h + 48, '#76829f');
+    G.poly(x, [[i - 1, 176 - h], [i + 6, 168 - h], [i + 14, 176 - h]], '#eef2f8');
+    G.px(x, i + 6, 168 - h, '#ffffff');
     for (let j = 0; j < 4; j++) if (G.hash(i, j, 2) > 0.5) G.px(x, i + 3 + (j % 2) * 6, 180 - h + j * 7, '#ffd978');
   }
   // Oude Kerk Hardenberg (silhouet)
-  G.rect(x, 180, 96, 18, 80, '#141c40'); G.poly(x, [[178, 96], [189, 62], [200, 96]], '#141c40'); G.rect(x, 189, 54, 1, 8, '#c8a040');
+  G.rect(x, 180, 96, 18, 80, '#66729a'); G.poly(x, [[178, 96], [189, 62], [200, 96]], '#66729a'); G.rect(x, 189, 54, 1, 8, '#c8a040');
   G.ellipse(x, 189, 112, 3.5, 3.5, '#fff2c8');
   // midden: straten van Hardenberg met verlichting en kerstboom op de markt
   x = mid.c.x;
@@ -877,7 +872,7 @@ function buildPlein(Lw) {
   let x = far.c.x;
   for (let i = 0; i < far.c.width; i += 12) {
     const h = 20 + G.hash(i, 1, 3) * 24;
-    G.rect(x, i, 180 - h, 11, h + 44, '#151d44');
+    G.rect(x, i, 180 - h, 11, h + 44, '#68728f'); G.rect(x, i, 180 - h, 11, 2, '#eef2f8');
     for (let j = 0; j < 3; j++) if (G.hash(i, j, 3) > 0.6) G.px(x, i + 4, 184 - h + j * 7, '#ffd978');
   }
   x = mid.c.x;
@@ -894,9 +889,9 @@ BG.build = function (theme, levelW) {
   else if (theme === 'ijs') layers = buildIjs(levelW);
   else if (theme === 'stad') layers = buildStad(levelW);
   else layers = buildPlein(levelW);
-  const night = theme === 'stad' || theme === 'plein';
-  // vluchtje ganzen door de lucht (overdag)
-  const birds = night ? [] : [{ x: 420, y: 46, speed: 0.22 }, { x: 900, y: 70, speed: 0.17 }];
+  const night = false; // het hele spel speelt zich overdag af
+  // vluchtje ganzen door de lucht
+  const birds = [{ x: 420, y: 46, speed: 0.22 }, { x: 900, y: 70, speed: 0.17 }];
   return { theme, sky: sky.c, stars: sky.stars, layers, night, birds, smokeP: [] };
 };
 

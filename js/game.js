@@ -9,7 +9,8 @@ ctx.imageSmoothingEnabled = false;
 
 const PARAMS = new URLSearchParams(location.search);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const CLOCKS = ['16:00', '17:00', '18:00', '18:30', '18:55', '19:00'];
+// de kerstviering begint om half twee 's middags
+const CLOCKS = ['11:00', '11:45', '12:30', '13:00', '13:25', '13:30'];
 const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const fmtMin = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m % 60)).padStart(2, '0');
 const tapOrPress = () => IN.pressed.confirm || IN.pressed.jump || IN.taps.length > 0;
@@ -512,7 +513,7 @@ STATES.diff = {
   }
 };
 
-const STORY = 'Het is 24 december. Ds. Hans Schipper is nog in zijn moestuin in Dalfsen. Maar om 19:00 begint het Kerstfeest in de Evenementenhal in Hardenberg, met de bewoners van de Baalderborg en heel veel gasten. Zonder Hans kan het feest niet beginnen!\n\nHelp Hans om langs de Vecht op tijd in Hardenberg te komen. Pas op voor boze ganzen, egels en sneeuwpoppen... en voor Koning Kou, die het feest wil laten bevriezen!';
+const STORY = 'Het is 24 december. Ds. Hans Schipper is nog in zijn moestuin in Dalfsen. Maar om half twee \'s middags begint het Kerstfeest in de Evenementenhal in Hardenberg, met de bewoners van de Baalderborg en heel veel gasten. Zonder Hans kan het feest niet beginnen!\n\nHelp Hans om langs de Vecht op tijd in Hardenberg te komen. Pas op voor boze ganzen, egels en sneeuwpoppen... en voor Koning Kou, die het feest wil laten bevriezen!';
 
 STATES.story = {
   update() { if (GM.st > 20 && tapOrPress()) { SND.sfx('confirm'); GM.mapFrom = 0; GM.go('map'); } },
@@ -764,7 +765,7 @@ STATES.gameover = {
 
 /* ---------- het feest in de Evenementenhal ---------- */
 const ENDING = [
-  'Precies om 19:00 stapt Hans de Evenementenhal binnen!',
+  'Precies om half twee stapt Hans de Evenementenhal binnen!',
   'Iedereen is er: de bewoners van de Baalderborg, vrijwilligers, familie en vrienden.',
   'Zelfs Koning Kou mag mee-feesten. Hij is nu een klein en vriendelijk sneeuwpopje.',
 ];

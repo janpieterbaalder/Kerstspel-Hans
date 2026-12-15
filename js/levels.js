@@ -56,8 +56,8 @@ const LEVELS = [];
 /* ---------- 1. Dalfsen ---------- */
 LEVELS.push(() => {
   const L = new LB(212, {
-    num: 1, name: 'Dalfsen', theme: 'dorp', music: 'jingle', time: 300, clock: '16:00',
-    intro: 'Hans vertrekt uit Dalfsen. Om 19:00 begint het Kerstfeest in de Evenementenhal in Hardenberg. Op weg!',
+    num: 1, name: 'Dalfsen', theme: 'dorp', music: 'jingle', time: 300, clock: '11:00',
+    intro: 'Hans vertrekt uit Dalfsen. Om half twee begint het Kerstfeest in de Evenementenhal in Hardenberg. Op weg!',
     next: 'OMMEN',
   });
   L.ground(0, 212);
@@ -114,7 +114,7 @@ LEVELS.push(() => {
 /* ---------- 2. Ommen ---------- */
 LEVELS.push(() => {
   const L = new LB(232, {
-    num: 2, name: 'Ommen', theme: 'heide', music: 'deck', time: 320, clock: '17:00',
+    num: 2, name: 'Ommen', theme: 'heide', music: 'deck', time: 320, clock: '11:45',
     intro: 'Langs molen Den Oordt, Kasteel Eerde en de schapen van de Lemelerberg. Op de schapen kun je extra hoog springen!',
     next: 'BRUCHTERVELD',
   });
@@ -179,7 +179,7 @@ LEVELS.push(() => {
 /* ---------- 3. De bevroren Vecht bij Bruchterveld ---------- */
 LEVELS.push(() => {
   const L = new LB(242, {
-    num: 3, name: 'De Vecht', theme: 'ijs', music: 'stille', time: 340, clock: '18:00',
+    num: 3, name: 'De Vecht', theme: 'ijs', music: 'stille', time: 340, clock: '12:30',
     intro: 'De Vecht is bevroren! Schaats over het gladde ijs naar Bruchterveld. Let op de wakken en de harde wind.',
     next: 'HARDENBERG',
   });
@@ -242,7 +242,7 @@ LEVELS.push(() => {
 /* ---------- 4. Hardenberg ---------- */
 LEVELS.push(() => {
   const L = new LB(252, {
-    num: 4, name: 'Hardenberg', theme: 'stad', music: 'wish', time: 360, clock: '18:30',
+    num: 4, name: 'Hardenberg', theme: 'stad', music: 'wish', time: 360, clock: '13:00',
     intro: 'Bijna! Door het centrum van Hardenberg, langs de Oude Kerk en de kerstmarkt. Pas op voor rollende kerstballen!',
     next: 'EVENEMENTENHAL',
   });
@@ -300,8 +300,8 @@ LEVELS.push(() => {
 /* ---------- 5. Het plein voor de Evenementenhal (eindbaas) ---------- */
 LEVELS.push(() => {
   const L = new LB(58, {
-    num: 5, name: 'Evenementenhal', theme: 'plein', music: 'baas', time: 200, clock: '18:55',
-    intro: 'Het is bijna 19:00... maar Koning Kou staat voor de deur van de Evenementenhal! Spring op zijn hoofd als hij duizelig is.',
+    num: 5, name: 'Evenementenhal', theme: 'plein', music: 'baas', time: 200, clock: '13:25',
+    intro: 'Het is bijna half twee... maar Koning Kou staat voor de deur van de Evenementenhal! Spring op zijn hoofd als hij duizelig is.',
     next: null, boss: true,
   });
   L.ground(0, 58);

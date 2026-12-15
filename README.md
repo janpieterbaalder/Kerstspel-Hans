@@ -2,7 +2,7 @@
 
 Een kerstavontuur in pixelstijl met ds. Hans Schipper.
 
-Het is 24 december. Hans is nog in de moestuin in Dalfsen, maar om 19:00 begint het
+Het is 24 december. Hans is nog in de moestuin in Dalfsen, maar om half twee 's middags begint het
 Kerstfeest in de Evenementenhal in Hardenberg. Help hem op tijd te komen: door Dalfsen,
 over de Lemelerberg bij Ommen, over de bevroren Vecht en door de kerstmarkt van Hardenberg.
 Bij de Evenementenhal wacht nog één laatste uitdaging: Koning Kou.
